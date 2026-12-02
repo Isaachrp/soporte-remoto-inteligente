@@ -79,7 +79,9 @@ def execute(package, router, directory, confirm):
         full = validate_artifact(package['artifact'], package['parameters'])
         record['verification'] = verify(after, verification_operations(full) if continuing else operations)
         record['status'] = record['verification']['outcome']
-        record['message'] = 'Configuración comprobada. Consulte las comprobaciones; tráfico WAN/LAN pendiente.'
+        record['message'] = ('No se aplicaron cambios: solo se verificó la configuración existente. '
+                             if continuing and not operations else f'Operaciones aplicadas: {record["completed"]}. ')
+        record['message'] += 'Consulte las comprobaciones; tráfico WAN/LAN pendiente.'
     except Exception:
         record['message'] = 'Ejecución parcial o incierta. No repita: revise el router y conserve este resultado.'
     record['finished_at'] = time.time()

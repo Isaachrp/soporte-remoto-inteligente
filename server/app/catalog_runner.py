@@ -30,7 +30,7 @@ def failure_detail(exc):
         if 'permission' in message or 'not allowed' in message:
             return 'permissions', 'RouterOS rechazó la operación por permisos insuficientes.'
         if 'syntax' in message or 'expected end' in message or 'bad command' in message:
-            return 'script_syntax', 'RouterOS rechazó la sintaxis del script original de PHP.'
+            return 'script_syntax', 'RouterOS rechazó la sintaxis del script autorizado.'
         if 'already' in message or 'duplicate' in message:
             return 'existing_configuration', 'RouterOS encontró un elemento que ya existe.'
         return 'router_error', 'RouterOS rechazó la operación. Revisa el registro del router.'
@@ -140,7 +140,8 @@ def main():
     try:
         def confirm(value):
             print(value['artifact']['script'])
-            print('Se ejecutará el script original de PHP; puede modificar o reemplazar configuración existente.')
+            print('Se ejecutará el script editado y autorizado por el técnico.' if value.get('execution_policy') == 'technician_script'
+                  else 'Se ejecutará el script original de PHP; puede modificar o reemplazar configuración existente.')
             return input('Escribe APLICAR ' + value['snapshot']['identity'] + ': ').strip() == 'APLICAR ' + value['snapshot']['identity']
         result = execute(package, router, directory, confirm)
         print(result['message'])

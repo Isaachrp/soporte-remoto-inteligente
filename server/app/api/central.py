@@ -6,6 +6,7 @@ from shared.contracts import Decision
 from server.app.services.central_delivery import CentralDelivery
 from server.app.services.catalog_delivery import CatalogDelivery
 from pydantic import Field
+from typing import Literal
 import json
 
 
@@ -20,6 +21,19 @@ class Selection(BaseModel):
     procedure: str = Field(max_length=32)
     parameters: dict
     confirmed: bool
+    existing_action: Literal['original', 'preserve', 'reapply'] = 'original'
+
+
+class ScriptEdit(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    script: str = Field(min_length=1, max_length=500000)
+    binding_hash: str
+
+
+class AIComparisonRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    confirmed: bool
+    binding_hash: str
 
 
 def central_routes(service):
@@ -34,7 +48,7 @@ def central_routes(service):
     @router.get('/status', dependencies=[Depends(technician)])
     def status():
         return {'mode': service.settings.mode, 'ai_mode': service.settings.ai_mode,
-                'v7_lab_enabled': service.settings.v7_lab_enabled}
+                'v7_lab_enabled': service.settings.v7_lab_enabled, 'ui_revision': '2026-11-30.1'}
 
     @router.post('/catalog/diagnostics', status_code=201, dependencies=[Depends(technician)])
     def catalog_inspect(body: dict):
@@ -52,7 +66,27 @@ def central_routes(service):
 
     @router.post('/catalog/{id}/prepare', dependencies=[Depends(technician)])
     def catalog_prepare(id: str, body: Selection):
-        return catalog_delivery.prepare_selection(id, body.procedure, body.parameters, body.confirmed)
+        return catalog_delivery.prepare_selection(id, body.procedure, body.parameters, body.confirmed, body.existing_action)
+
+    @router.post('/catalog/{id}/retry', dependencies=[Depends(technician)])
+    def catalog_retry(id: str, body: Selection):
+        return catalog_delivery.retry_selection(id, body.procedure, body.parameters, body.confirmed, body.existing_action)
+
+    @router.post('/catalog/{id}/script', dependencies=[Depends(technician)])
+    def catalog_edit_script(id: str, body: ScriptEdit):
+        return catalog_delivery.edit_script(id, body.script, body.binding_hash)
+
+    @router.get('/catalog/{id}/original-script', dependencies=[Depends(technician)])
+    def catalog_original_script(id: str):
+        return Response(catalog_delivery.original_script(id), media_type='text/plain', headers={'Cache-Control': 'no-store'})
+
+    @router.post('/catalog/{id}/ai-comparison', dependencies=[Depends(technician)])
+    def catalog_ai_comparison(id: str, body: AIComparisonRequest):
+        return catalog_delivery.compare_with_ai(id, body.confirmed, body.binding_hash)
+
+    @router.post('/catalog/{id}/revise', dependencies=[Depends(technician)])
+    def catalog_revise(id: str):
+        return catalog_delivery.revise(id)
 
     @router.post('/catalog/{id}/decision', dependencies=[Depends(technician)])
     def catalog_decide(id: str, body: Decision):

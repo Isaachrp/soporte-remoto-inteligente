@@ -33,7 +33,8 @@ def create_app(settings=None, central_only=False, **dependencies):
         app.include_router(routes(service))
     @app.get('/',include_in_schema=False)
     def technician_interface():
-        return FileResponse(Path(__file__).with_name('central.html' if central_only else 'ui.html'))
+        return FileResponse(Path(__file__).with_name('central.html' if central_only else 'ui.html'),
+                            headers={'Cache-Control': 'no-store, max-age=0'})
     @app.get('/ui-assets/{name}', include_in_schema=False)
     def technician_asset(name: str):
         if name not in {'logo_b.png', 'modem.gif', 'mikrotik.jpg', 'clientes.jpg'}:

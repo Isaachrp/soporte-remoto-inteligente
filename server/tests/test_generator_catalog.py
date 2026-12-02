@@ -112,7 +112,13 @@ def test_unknown_parameters_injection_and_wrong_version(catalog_client):
     snapshot = LabAPIDouble().snapshot()
     record = catalog_client.post('/central/catalog/diagnostics', json=snapshot).json()
     url = '/central/catalog/' + record['id'] + '/prepare'
-    assert catalog_client.post(url, json={'procedure': 'PCC', 'parameters': parameters('PCC'), 'confirmed': True}).status_code == 409
+    preview = catalog_client.post(url, json={'procedure': 'PCC', 'parameters': parameters('PCC'), 'confirmed': True})
+    assert preview.status_code == 200
+    assert preview.json()['request']['compatibility_note']
+    assert catalog_client.post('/central/catalog/' + record['id'] + '/decision', json={
+        'decision': 'approve', 'binding_hash': preview.json()['request']['binding_hash']}).status_code == 409
+    record = catalog_client.post('/central/catalog/diagnostics', json=snapshot).json()
+    url = '/central/catalog/' + record['id'] + '/prepare'
     assert catalog_client.post(url, json={'procedure': 'unknown', 'parameters': {}, 'confirmed': True}).status_code == 422
     assert catalog_client.post(url, json={'procedure': 'Firewall', 'parameters': parameters('Firewall'), 'confirmed': False}).status_code == 422
     assert TestClient(catalog_client.app).post('/central/catalog/diagnostics', json=snapshot).status_code == 401

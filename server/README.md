@@ -2,6 +2,48 @@
 
 ## Flujo actual (noviembre de 2026)
 
+### Scripts originales y comparación IA opcional
+
+El flujo central genera exclusivamente las plantillas del catálogo PHP, con los
+parámetros del técnico. ECMP usa el original `ecmp-legacy.php`, con NAT, reglas
+mangle, renombrado de interfaces, direcciones, rutas y DNS. No se reemplaza por la
+plantilla CHR V7 ni por una selección de operaciones faltantes. El puente PHP solo
+convierte los saltos HTML a saltos de línea. La generación y la autorización no
+consultan a la IA para escribir o modificar comandos.
+
+Una plantilla incompatible con la versión diagnosticada se puede generar,
+revisar y descargar con **Descargar script original (.rsc)**. Su autorización y
+empaquetado para ese router quedan bloqueados. En particular, el ECMP original
+usa sintaxis V6; verlo sobre un diagnóstico V7 no lo convierte en compatible.
+Las entregas antiguas conservan su contenido y su procedencia de laboratorio.
+
+**Versión IA opcional para comparar** consulta al proveedor únicamente al pulsar
+**Solicitar versión IA para comparar**. Envía el original y la proyección técnica
+del diagnóstico. La respuesta se guarda aparte y nunca cambia el script, su hash,
+la autorización ni el paquete ejecutable. No se certifica su sintaxis ni su
+funcionamiento. Está disponible para balanceos y firewall; las plantillas que
+pueden contener credenciales o datos personales (Tickets, Hotspot, OpenVPN y
+Residenciales) no se envían. En modo simulado no se inventa una alternativa.
+
+Los campos son editables. **Editar parámetros y regenerar** crea una propuesta
+nueva con el mismo diagnóstico y conserva las entregas previas. Las restricciones
+de los generadores originales siguen vigentes. Los fallos tienen pantalla propia
+con motivo, corrección y reintento. El análisis de IA se puede reintentar sin
+bloquear los campos ni perder los valores editados. Respuestas sin contenido
+técnico, como «hola», se descartan; este control no certifica las recomendaciones.
+
+La edición manual del script sigue siendo una acción explícita del técnico.
+**Guardar cambios para autorizar** conserva el original y vincula la aprobación al
+contenido final. No se puede autorizar o descargar un EXE con cambios sin guardar.
+Editar una entrega autorizada crea una nueva pendiente de aprobación. Los EXE ya
+descargados no cambian. Las ediciones usan `php-generator-offline/2` y política
+`technician_script`; las entregas originales usan `php-generator-offline/1`.
+
+La interfaz muestra la revisión `2026-11-30.1` y pide reiniciar el servidor si sigue
+cargada una versión anterior. El HTML se sirve sin caché. Reinicia el servidor y
+crea una entrega nueva para probar este flujo; descargar una entrega antigua no
+cambia su script.
+
 ### IA gratuita con OpenRouter
 
 En `server/.env` configura `ECMP_AI_MODE=openrouter` y estas variables:
@@ -20,9 +62,9 @@ La integración admite `openrouter/free` o modelos terminados en `:free`, solici
 
 Referencias: [router gratuito](https://openrouter.ai/docs/guides/routing/routers/free-router) y [salidas estructuradas](https://openrouter.ai/docs/guides/features/structured-outputs).
 
-1. Cargar el diagnóstico JSON del agente. En modo OpenAI, LangGraph envía una proyección del diagnóstico (sin identidad, comentarios ni credenciales) para recomendar hasta cuatro opciones del catálogo; nunca solicita scripts a la IA. Si el proveedor falla, se informa el error y se permite reintentar o elegir manualmente.
+1. Cargar el diagnóstico JSON del agente. En modo OpenAI, LangGraph envía una proyección del diagnóstico (sin identidad, comentarios ni credenciales) para recomendar hasta cuatro opciones del catálogo; no solicita scripts a la IA durante el análisis; la comparación posterior requiere una petición explícita. Si el proveedor falla, se informa el error y se permite reintentar o elegir manualmente.
 2. Elegir configuración y completar sus parámetros. El catálogo incluye las 14 opciones del menú PHP y OpenVPN. Las plantillas de otra versión permanecen visibles con su incompatibilidad. Los datos no recogidos por el agente, como Hotspot, colas y certificados, no se consideran ausentes.
-3. Revisar, autorizar y descargar el ejecutable. Los detalles del script quedan plegados. El ejecutable funciona sin servidor central.
+3. Revisar, autorizar y descargar el ejecutable. El editor muestra el script original; la versión IA es una comparación aparte. El ejecutable funciona sin servidor central.
 
 `server/php_bridge.php` incluye los generadores existentes desde CLI y recupera su salida; únicamente convierte los saltos HTML `<br>` a saltos de línea. No modifica archivos ni comandos del generador. `PHP_EXE` configura el intérprete PHP. Los parámetros se validan en el servidor antes de invocarlo.
 
@@ -30,7 +72,7 @@ Las entregas del catálogo usan `php-generator-offline/1`. El técnico autoriza 
 
 El usuario RouterOS necesita permisos para las operaciones de la plantilla y para crear/ejecutar scripts. Tickets requiere su perfil Hotspot existente. OpenVPN requiere la CA `ca` y el servidor preparado; el `.ovpn` generado es una plantilla pendiente de certificados. Los paquetes de Tickets/OpenVPN contienen credenciales generadas o introducidas: conservar su procedencia y acceso restringido. El diagnóstico actual no permite verificar automáticamente todos estos requisitos.
 
-ECMP V7 conserva el flujo supervisado anterior, incluida la opción de conservar coincidencias y agregar solo lo faltante. Desde el 6 de noviembre sus ejecutables usan API 8728 sin certificado, con IP, usuario y contraseña; mantienen el contrato de laboratorio y el destino 10.255.255.1. No se modificó el agente ni el generador PHP. Reinicia el servidor y vuelve a descargar la entrega para reconstruir el EXE; los ejecutables descargados anteriormente no se actualizan solos.
+Las entregas históricas ECMP V7 conservan su flujo supervisado anterior y sus operaciones ya autorizadas. El flujo nuevo genera el ECMP original del catálogo y no crea nuevas entregas de laboratorio desde la interfaz. Desde el 6 de noviembre sus ejecutables usan API 8728 sin certificado, con IP, usuario y contraseña; mantienen el contrato de laboratorio y el destino 10.255.255.1. No se modificó el agente ni el generador PHP. Reinicia el servidor y vuelve a descargar la entrega para reconstruir el EXE; los ejecutables descargados anteriormente no se actualizan solos.
 
 Validación del catálogo: generación real de las 15 opciones PHP, recorridos HTTP de autorización y descarga, respuestas de IA controladas, alteraciones, caducidad, conflicto de versiones y ejecución con doble de RouterOS; también empaquetado Windows y `--validate-only`. No equivale a ensayos en un MikroTik físico ni a una llamada real a OpenAI.
 

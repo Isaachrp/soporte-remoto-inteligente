@@ -6,7 +6,7 @@ body{font-family:Arial,sans-serif;line-height:1.6;margin:0;padding:0;background:
 .logo{height:100px;max-width:90%;object-fit:contain}
 main{padding:16px;min-height:65vh;max-width:1232px;margin:0 auto}
 section{background:#fff;padding:2em;border-radius:8px;box-shadow:0 4px 8px #0000001a;width:80%;max-width:600px;margin:2em auto}
-#analysis,#review{width:95%;max-width:1100px}
+#analysis,#review,#failure{width:95%;max-width:1100px}
 h2{margin:0 0 1em;font-size:24px;line-height:1.4;color:#333}
 h3{font-size:18px}label{display:block;font-size:16px;font-weight:400;margin:16px 0 .5em}
 input,select{width:100%;padding:.8em;border:1px solid #ccc;border-radius:5px;font:16px Arial,sans-serif;background:#f9f9f9}
@@ -36,38 +36,176 @@ textarea{width:100%;padding:.8em;border:1px solid #ccc;border-radius:5px;font:16
 <div id="workspace" hidden>
 <ol class="steps"><li id="step1">1. Diagnóstico</li><li id="step2">2. Configuración</li><li id="step3">3. Descargar</li></ol>
 <section id="selection"><h2>Cargar diagnóstico</h2><label for="diagnostic">Archivo JSON del router</label><input id="diagnostic" type="file" accept=".json,application/json"><button id="inspect" disabled>Analizar</button><p id="loading" role="status"></p><details><summary>Historial</summary><button id="historyReload" class="secondary">Actualizar</button><div id="history"></div></details></section>
-<section id="analysis" hidden><h2>Elegir configuración</h2><p id="identity" class="muted"></p><p id="aiSummary"></p><button id="retry" class="secondary" hidden>Reintentar análisis IA</button>
+<section id="analysis" hidden><h2>Elegir configuración</h2><p id="identity" class="muted"></p><p id="aiSummary"></p><p id="aiLoading" role="status"></p><button id="retry" class="secondary">Reintentar análisis IA</button>
+<details id="aiFull"><summary>Ver análisis completo de la IA</summary><div id="aiDetails" style="white-space:pre-wrap"></div></details>
 <label for="procedure">Configuración</label><select id="procedure"></select><p id="reason" class="muted"></p><p id="compatibility" class="notice" hidden></p>
+<p class="notice">Se genera el script original de PHP con tus parámetros, sin sustituciones de laboratorio ni cambios de IA. Puede agregar o reemplazar configuración existente.</p>
 <form id="parametersForm"><div id="parameters" class="grid"></div><label class="check"><input id="confirm" type="checkbox">Revisé los parámetros.</label><button id="prepare" disabled>Preparar configuración</button></form>
 <details><summary>Ver diagnóstico</summary><pre id="diagnosticDetails"></pre></details><button id="return" class="secondary">Cambiar diagnóstico</button></section>
 <section id="review" hidden><h2 id="reviewTitle">Configuración preparada</h2><p id="status" role="status"></p><p id="executionNotice" class="notice"></p>
-<details><summary>Revisar script y operaciones</summary><pre id="script"></pre><pre id="effectiveOperations" hidden></pre></details>
-<div id="approvalPanel"><label class="check"><input id="authorize" type="checkbox">Revisé la propuesta y autorizo esta entrega.</label><button id="approve" disabled>Autorizar y generar ejecutable</button><button id="reject" class="secondary">Rechazar</button></div>
+<p id="reviewCompatibility" class="notice" hidden></p><button id="downloadOriginal" class="secondary">Descargar script original (.rsc)</button>
+<label for="script">Revisar y editar script</label><textarea id="script" spellcheck="false" style="min-height:320px;font:14px/1.5 monospace" maxlength="500000"></textarea>
+<p id="editNotice" class="notice" hidden>Guarda los cambios y autoriza la versión final. Se ejecutará el texto completo editado por el técnico; el original se conserva para comparar.</p><button id="saveScript" class="secondary" hidden>Guardar cambios para autorizar</button>
+<details id="sourceDetails" hidden><summary>Ver script original de PHP</summary><pre id="sourceScript"></pre></details>
+<details id="operationsDetails" hidden><summary>Operaciones efectivas al conservar la configuración</summary><pre id="effectiveOperations"></pre></details>
+<button id="editParameters" class="secondary">Editar parámetros y regenerar</button>
+<details id="aiComparisonPanel"><summary>Versión IA opcional para comparar</summary><p>Solo se consulta al pulsar el botón. Se envían el script original y datos técnicos del diagnóstico al proveedor configurado. La comparación no cambia el original, la autorización ni el ejecutable. Las plantillas con credenciales o datos personales no se envían.</p><button id="requestAIComparison" class="secondary">Solicitar versión IA para comparar</button><p id="comparisonStatus" role="status"></p><div id="comparisonResult" hidden><p class="notice">Propuesta de IA no probada. Solo comparación; no se ejecutará ni reemplazará el script autorizado.</p><p id="comparisonExplanation" style="white-space:pre-wrap"></p><pre id="comparisonScript"></pre><p id="comparisonWarnings" style="white-space:pre-wrap"></p></div></details>
+<div id="approvalPanel"><label class="check"><input id="authorize" type="checkbox"><span id="authorizeText">Revisé la propuesta y autorizo esta entrega.</span></label><button id="approve" disabled>Autorizar y generar ejecutable</button><button id="reject" class="secondary">Rechazar</button></div>
 <div id="downloads" hidden><button id="downloadExecutable">Descargar ejecutable</button><details><summary>Otros archivos</summary><button id="downloadPackage" class="secondary">Descargar JSON</button><button id="downloadAttachment" class="secondary" hidden>Plantilla OpenVPN</button><p id="attachmentNote" class="muted" hidden>Completa la plantilla con los certificados exportados del router.</p></details><p id="expires" class="muted"></p></div>
 <p id="buildStatus" role="status"></p><button id="home" class="secondary">Nuevo diagnóstico</button></section>
+<section id="failure" hidden aria-labelledby="failureTitle"><h2 id="failureTitle">No se pudo preparar la configuración</h2><p id="failureMessage" role="alert" style="white-space:pre-wrap"></p><p>Revisa los parámetros indicados. Tus datos se conservan para corregirlos o reintentar.</p><button id="failureBack" class="secondary">Volver y corregir</button><button id="failureRetry">Reintentar propuesta</button></section>
 </div></main><footer class="footer"><p>Soporte MikroTik</p></footer>
 <script>
-const $=id=>document.getElementById(id);let current=null,busy=false,options=[];
+const $=id=>document.getElementById(id);
+let current=null,busy=false,aiBusy=false,options=[],drafts={},failureAction=null,failureBackAction=null;
 const statusNames={inspected:'Diagnóstico',await_approval:'Lista para autorizar',approved:'Entrega autorizada',rejected:'Entrega rechazada',ai_error:'No se pudo preparar la propuesta con IA.',invalid_plan:'La propuesta necesita revisión.',intervention_required:'No se pudo preparar la entrega.'};
-function page(name){['selection','analysis','review'].forEach((id,i)=>{$(id).hidden=id!==name;$('step'+(i+1)).removeAttribute('aria-current');if(id===name)$('step'+(i+1)).setAttribute('aria-current','step')})}
-function controls(){for(const el of document.querySelectorAll('button'))el.disabled=busy;$('inspect').disabled=busy||!$('diagnostic').files.length;const option=options.find(o=>o.id===$('procedure').value);$('prepare').disabled=busy||!option||!!option.note||!$('confirm').checked;$('approve').disabled=busy||!$('authorize').checked;for(const id of ['procedure','confirm','authorize'])$(id).disabled=busy;for(const el of $('parameters').querySelectorAll('input,textarea'))el.disabled=busy||el.dataset.fixed==='true';const expired=!current?.package||Date.now()/1000>=current.package.expires_at;for(const id of ['downloadPackage','downloadExecutable','downloadAttachment'])$(id).disabled=busy||current?.status!=='approved'||expired}
-async function api(path,method='GET',body,download=false){const r=await fetch('/central'+path,{method,headers:{Authorization:'Bearer '+$('token').value,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){let e;try{e=await r.json()}catch{}throw Error(typeof e?.detail==='string'?e.detail:'No se pudo completar la solicitud.')}return download?r.blob():r.json()}
+function page(name){
+  for(const id of ['selection','analysis','review','failure'])$(id).hidden=id!==name;
+  ['selection','analysis','review'].forEach((id,i)=>{$('step'+(i+1)).removeAttribute('aria-current');if(id===name)$('step'+(i+1)).setAttribute('aria-current','step')});
+}
+function scriptText(value){return value.replace(/\r\n?/g,'\n')}
+function dirtyScript(){return !!current?.request?.artifact&&scriptText($('script').value)!==scriptText(current.request.artifact.script)}
+function controls(){
+  for(const el of document.querySelectorAll('button'))el.disabled=busy;
+  $('inspect').disabled=busy||!$('diagnostic').files.length;
+  const option=options.find(o=>o.id===$('procedure').value);
+  $('prepare').disabled=busy||aiBusy||!option||!$('confirm').checked;
+  $('retry').disabled=busy||aiBusy;
+  $('approve').disabled=busy||!$('authorize').checked||dirtyScript()||!!current?.request?.compatibility_note;
+  for(const id of ['procedure','confirm','authorize'])$(id).disabled=busy;
+  for(const el of $('parameters').querySelectorAll('input,textarea'))el.disabled=busy;
+  $('script').disabled=busy||!['await_approval','approved'].includes(current?.status);
+  $('saveScript').hidden=!dirtyScript();$('saveScript').disabled=busy||!$('script').value.trim();
+  $('editNotice').hidden=!dirtyScript();
+  $('downloadOriginal').disabled=busy||!current?.catalog_delivery||current?.request?.generator_family==='v7-lab';
+  $('requestAIComparison').disabled=busy||dirtyScript()||!canCompareAI();
+  const expired=!current?.package||Date.now()/1000>=current.package.expires_at;
+  for(const id of ['downloadPackage','downloadExecutable','downloadAttachment'])$(id).disabled=busy||current?.status!=='approved'||expired||dirtyScript();
+}
+async function api(path,method='GET',body,download=false){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),300000);
+  let r;try{r=await fetch('/central'+path,{method,signal:controller.signal,cache:'no-store',headers:{Authorization:'Bearer '+$('token').value,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})}catch(e){if(e.name==='AbortError')throw Error('La solicitud tardó demasiado. Puedes reintentar.');throw e}finally{clearTimeout(timer)}
+  if(!r.ok){let e;try{e=await r.json()}catch{}
+    const detail=typeof e?.detail==='string'?e.detail:Array.isArray(e?.detail)?e.detail.map(x=>x.loc.join(' → ')+': '+x.msg).join('\n'):'No se pudo completar la solicitud.';
+    throw Error(detail);
+  }return download?r.blob():r.json();
+}
 async function run(fn){if(busy)return;busy=true;$('error').textContent='';controls();try{await fn()}catch(e){$('error').textContent=e.message}finally{busy=false;controls()}}
-function parameters(){const value={};for(const spec of options.find(o=>o.id===$('procedure').value).fields){const input=$('param-'+spec.name);value[spec.name]=spec.kind==='checkbox'?input.checked:spec.kind==='number'?Number(input.value):input.value}return value}
-function renderFields(saved={}){const option=options.find(o=>o.id===$('procedure').value);$('parameters').replaceChildren();$('confirm').checked=false;const suggestion=current.recommendations?.suggestions.find(s=>s.procedure===option.id);$('reason').textContent=suggestion?.reason||'Completa los datos para esta configuración.';const notice=option.lab_ecmp&&current.recommendation?.can_continue_existing?current.recommendation.configuration_notice?.title:'';$('compatibility').textContent=option.note||notice;$('compatibility').hidden=!$('compatibility').textContent;$('prepare').textContent=option.lab_ecmp&&current.recommendation?.can_continue_existing?'Continuar de todas formas':'Preparar configuración';for(const spec of option.fields){const div=document.createElement('div'),label=document.createElement('label'),input=document.createElement(spec.kind==='networks'?'textarea':'input');input.id='param-'+spec.name;label.htmlFor=input.id;label.textContent=spec.label;const value=Object.hasOwn(saved,spec.name)?saved[spec.name]:spec.default;if(spec.kind==='checkbox'){input.type='checkbox';input.checked=!!value}else{input.type=['number','date','password'].includes(spec.kind)?spec.kind:'text';input.value=value;input.required=!spec.optional;if(spec.minimum!==undefined)input.min=spec.minimum;if(spec.maximum!==undefined)input.max=spec.maximum;input.maxLength=500}if(option.lab_ecmp){input.readOnly=true;if(spec.kind==='checkbox')input.dataset.fixed='true';}if(spec.name==='lineas'&&!option.lab_ecmp)input.onchange=()=>run(async()=>{const old=parameters(),lines=Number(input.value);if(!Number.isInteger(lines)||lines<2||lines>12)throw Error('Selecciona de 2 a 12 enlaces.');options=await api('/catalog/'+current.id+'/options?lines='+lines);renderFields(old)});div.append(label,input);$('parameters').append(div)}controls()}
-async function show(){if(current.status==='inspected'){page('analysis');options=current.options||await api('/catalog/'+current.id+'/options');$('identity').textContent=current.snapshot.identity+' · RouterOS '+current.snapshot.version;$('aiSummary').textContent=current.recommendations?.summary||(current.analysis_error?(current.analysis_error_message||'No se pudo consultar la IA. Puedes reintentar o elegir del catálogo.'):'Selecciona una configuración.');$('retry').hidden=!!current.recommendations;$('procedure').replaceChildren();const suggestions=current.recommendations?.suggestions||[];const sorted=[...options].sort((a,b)=>(suggestions.findIndex(s=>s.procedure===a.id)<0?99:suggestions.findIndex(s=>s.procedure===a.id))-(suggestions.findIndex(s=>s.procedure===b.id)<0?99:suggestions.findIndex(s=>s.procedure===b.id)));for(const option of sorted){const el=document.createElement('option');el.value=option.id;el.textContent=(suggestions.some(s=>s.procedure===option.id)?'Sugerida · ':'')+option.label+(option.note?' · Revisar versión':'');$('procedure').append(el)}$('procedure').value=sorted.find(o=>!o.note)?.id||sorted[0].id;$('diagnosticDetails').textContent=JSON.stringify(current.snapshot,null,2);renderFields()}else{page('review');const q=current.request||{},preserving=q.execution_policy==='preserve_existing';$('reviewTitle').textContent=q.procedure?options.find(o=>o.id===q.procedure)?.label||q.procedure:'Configuración ECMP';$('status').textContent=statusNames[current.status]||current.status;$('script').textContent=q.artifact?.script||'Sin script disponible.';$('effectiveOperations').hidden=!preserving;$('effectiveOperations').textContent=JSON.stringify(q.executable?.operations||[],null,2);$('executionNotice').textContent=preserving?(q.executable?.operations.length?'Se conserva lo coincidente y se agrega solo lo faltante. El script base es una referencia; se ejecutan únicamente las operaciones indicadas.':'Configuración completa: solo se verificará, sin escrituras.'):(current.catalog_delivery?'Se ejecutará el script original de PHP. Puede modificar o reemplazar configuración existente.':'El ejecutable comprobará el router antes de aplicar ECMP.');$('approvalPanel').hidden=current.status!=='await_approval';$('authorize').checked=false;$('downloads').hidden=current.status!=='approved';$('buildStatus').textContent='';const attachment=!!current.package?.artifact?.attachment;$('downloadAttachment').hidden=!attachment;$('attachmentNote').hidden=!attachment;if(current.package)$('expires').textContent='Vigente hasta '+new Date(current.package.expires_at*1000).toLocaleString()}controls()}
-async function history(){const rows=await api('/deliveries');$('history').replaceChildren();for(const r of rows){const b=document.createElement('button');b.className='secondary';b.textContent=r.identity+' · '+(statusNames[r.status]||r.status);b.onclick=()=>run(async()=>{current=await api('/deliveries/'+r.id);await show()});$('history').append(b)}if(!rows.length)$('history').textContent='Sin entregas.'}
+function fail(message,retry,back,title='No se pudo generar el script'){
+  $('failureTitle').textContent=title;$('failureMessage').textContent=message;failureAction=retry;failureBackAction=back;page('failure');
+}
+function parameters(){
+  const value={},option=options.find(o=>o.id===$('procedure').value);if(!option)return value;
+  for(const spec of option.fields){const input=$('param-'+spec.name);if(!input)continue;value[spec.name]=spec.kind==='checkbox'?input.checked:spec.kind==='number'?Number(input.value):input.value}return value;
+}
+function canCompareAI(){return !!current?.catalog_delivery&&current?.request?.generator_family!=='v7-lab'&&['ECMP','ECMPr','PCC','PCCr','PCCrV7','PCC-DYNAMIC','PBr','PBrV7','NTH','NTHr','Firewall'].includes(current?.request?.procedure)}
+function renderComparison(){const comparison=current?.ai_comparison;$('comparisonResult').hidden=!comparison;$('comparisonExplanation').textContent=comparison?.explanation||'';$('comparisonScript').textContent=comparison?.script||'';$('comparisonWarnings').textContent=(comparison?.warnings||[]).join('\n')}
+async function renderFields(saved={}){
+  let option=options.find(o=>o.id===$('procedure').value);
+  if(option&&Number.isInteger(saved.lineas)&&option.fields.find(f=>f.name==='lineas')?.default!==saved.lineas){
+    options=await api('/catalog/'+current.id+'/options?lines='+saved.lineas);option=options.find(o=>o.id===$('procedure').value);
+  }
+  $('parameters').replaceChildren();$('confirm').checked=false;if(!option){controls();return}
+  const suggestion=current.recommendations?.suggestions.find(s=>s.procedure===option.id);
+  $('reason').textContent=suggestion?.reason||'Completa los datos para esta configuración.';
+  $('compatibility').textContent=option.note?option.note+' Puedes generar y revisar el original; la ejecución en este router queda bloqueada.':'';$('compatibility').hidden=!$('compatibility').textContent;
+  $('prepare').textContent='Generar script original de PHP';
+  for(const spec of option.fields){
+    const div=document.createElement('div'),label=document.createElement('label'),input=document.createElement(spec.kind==='networks'?'textarea':'input');
+    input.id='param-'+spec.name;label.htmlFor=input.id;label.textContent=spec.label;
+    const value=Object.hasOwn(saved,spec.name)?saved[spec.name]:spec.default;
+    if(spec.kind==='checkbox'){input.type='checkbox';input.checked=!!value}else{
+      input.type=['number','date','password'].includes(spec.kind)?spec.kind:'text';input.value=value;input.required=!spec.optional;
+      if(spec.minimum!==undefined)input.min=spec.minimum;if(spec.maximum!==undefined)input.max=spec.maximum;input.maxLength=500;
+    }
+    input.addEventListener('input',()=>{$('confirm').checked=false;drafts[option.id]=parameters();controls()});
+    if(spec.name==='lineas')input.onchange=()=>run(async()=>{
+      const old=parameters(),lines=Number(input.value);if(!Number.isInteger(lines)||lines<2||lines>12)throw Error('Selecciona de 2 a 12 enlaces.');
+      options=await api('/catalog/'+current.id+'/options?lines='+lines);await renderFields(old);
+    });
+    div.append(label,input);$('parameters').append(div);
+  }controls();
+}
+function aiDetails(){
+  const result=current.recommendations,summary=result?.summary||current.analysis_error_message||'Selecciona una configuración.';
+  $('aiSummary').textContent=summary.length>280?summary.slice(0,280)+'…':summary;
+  $('aiDetails').replaceChildren();const full=document.createElement('p');full.textContent=summary;$('aiDetails').append(full);
+  for(const item of result?.suggestions||[]){const p=document.createElement('p');p.textContent=(options.find(o=>o.id===item.procedure)?.label||item.procedure)+': '+item.reason;$('aiDetails').append(p)}
+  const caution=document.createElement('p');caution.className='notice';caution.textContent='La IA solo analiza y recomienda. No modifica el script de PHP. El diagnóstico no comprueba tráfico WAN/LAN ni todos los requisitos de cada plantilla.';$('aiDetails').append(caution);
+  $('aiFull').open=false;$('retry').hidden=false;
+}
+async function show(selected, saved){
+  if(current.status==='inspected'){
+    page('analysis');options=current.options||await api('/catalog/'+current.id+'/options');
+    $('identity').textContent=current.snapshot.identity+' · RouterOS '+current.snapshot.version;aiDetails();$('procedure').replaceChildren();
+    const suggestions=current.recommendations?.suggestions||[],rank=id=>{const n=suggestions.findIndex(s=>s.procedure===id);return n<0?99:n};
+    const sorted=[...options].sort((a,b)=>rank(a.id)-rank(b.id));
+    for(const option of sorted){const el=document.createElement('option');el.value=option.id;el.textContent=(suggestions.some(s=>s.procedure===option.id)?'Sugerida · ':'')+option.label+(option.note?' · Revisar versión':'');$('procedure').append(el)}
+    $('procedure').value=selected||sorted.find(o=>!o.note)?.id||sorted[0]?.id;
+    $('diagnosticDetails').textContent=JSON.stringify(current.snapshot,null,2);await renderFields(saved||drafts[$('procedure').value]||{});
+  }else if(['await_approval','approved','rejected'].includes(current.status)){
+    page('review');const q=current.request||{},preserving=q.execution_policy==='preserve_existing';
+    $('reviewTitle').textContent=(q.procedure?options.find(o=>o.id===q.procedure)?.label||q.procedure:'Configuración ECMP')+' · '+(current.catalog_delivery&&q.generator_family!=='v7-lab'?'Generador PHP original':'Entrega anterior de laboratorio');
+    $('status').textContent=statusNames[current.status]||current.status;$('script').value=q.artifact?.script||'';
+    $('operationsDetails').hidden=!preserving;$('effectiveOperations').textContent=JSON.stringify(q.executable?.operations||[],null,2);
+    $('executionNotice').textContent=preserving?(q.executable?.operations.length?'Se conserva lo coincidente y se agrega solo lo faltante. El script base es una referencia; editarlo cambia a ejecución del texto completo.':'Configuración completa: esta entrega verifica sin escrituras. Editar el script cambia a ejecución del texto completo.'):(q.execution_policy==='technician_script'?'Se ejecutará el script editado manualmente por el técnico. Revisa y autoriza su contenido final.':current.catalog_delivery?'Se ejecutará el script original de PHP. Puede modificar configuración existente o fallar si ya existe.':'El ejecutable comprobará el router antes de aplicar ECMP.');
+    $('reviewCompatibility').textContent=q.compatibility_note?q.compatibility_note+' El script original se conserva, pero no puede autorizarse para ejecutar en este router. Puedes descargarlo y consultar una comparación de IA.':'';
+    $('reviewCompatibility').hidden=!$('reviewCompatibility').textContent;
+    if(q.compatibility_note){$('status').textContent='Original generado · Ejecución bloqueada por incompatibilidad de versión';$('executionNotice').textContent='Vista previa del script original PHP. Puedes descargarlo como .rsc; para este diagnóstico no se generará un ejecutable.'}
+    renderComparison();$('comparisonStatus').textContent=canCompareAI()?'': 'La comparación está disponible para plantillas originales de balanceo y firewall sin credenciales. Otras plantillas se revisan localmente.';
+    const verificationOnly=preserving&&!q.executable?.operations.length;
+    if(verificationOnly)$('status').textContent+=' · Solo verificación: 0 cambios en el router';
+    $('authorizeText').textContent=verificationOnly?'Autorizo únicamente verificar, sin aplicar cambios al router.':'Revisé el script final y autorizo su ejecución en el router.';
+    $('downloadExecutable').textContent=verificationOnly?'Descargar verificador (0 cambios)':'Descargar ejecutable';
+    $('sourceDetails').hidden=!q.source_artifact;$('sourceScript').textContent=q.source_artifact?.script||'';
+    $('approvalPanel').hidden=current.status!=='await_approval'||!!q.compatibility_note;$('authorize').checked=false;$('downloads').hidden=current.status!=='approved';$('buildStatus').textContent='';
+    const attachment=!!current.package?.artifact?.attachment;$('downloadAttachment').hidden=!attachment;$('attachmentNote').hidden=!attachment;
+    $('expires').textContent=current.package?'Vigente hasta '+new Date(current.package.expires_at*1000).toLocaleString():'';
+  }else{
+    const q=current.request||{};
+    fail(statusNames[current.status]||'La generación no produjo una propuesta autorizable.',retryProposal,()=>revise());
+  }controls();
+}
+async function revise(){
+  const q=current.request||{},procedure=q.procedure||'ECMP',saved=q.parameters||drafts[procedure]||{};
+  current=await api('/catalog/'+current.id+'/revise','POST',{});await show(procedure,saved);
+}
+async function prepare(){
+  const p=parameters(),procedure=$('procedure').value;drafts[procedure]=p;
+  try{
+    current=await api('/catalog/'+current.id+'/prepare','POST',{procedure,parameters:p,confirmed:$('confirm').checked,existing_action:'original'});await show();
+  }catch(e){fail(e.message,prepare,()=>page('analysis'))}
+}
+async function retryProposal(){
+  const q=current.request||{},procedure=q.procedure||q.parameters?.tipo||$('procedure').value||'ECMP';
+  const p={...(q.parameters||drafts[procedure]||parameters())};delete p.tipo;
+  try{current=await api('/catalog/'+current.id+'/retry','POST',{procedure,parameters:p,confirmed:true,existing_action:'original'});await show()}
+  catch(e){fail(e.message,retryProposal,()=>revise())}
+}
+async function history(){const rows=await api('/deliveries');$('history').replaceChildren();for(const r of rows){const b=document.createElement('button');b.className='secondary';b.textContent=r.identity+' · '+(statusNames[r.status]||r.status);b.onclick=()=>run(async()=>{drafts={};current=await api('/deliveries/'+r.id);await show()});$('history').append(b)}if(!rows.length)$('history').textContent='Sin entregas.'}
 function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-async function download(){ $('buildStatus').textContent='Generando ejecutable… puede tardar unos minutos.';try{save(await api('/catalog/'+current.id+'/executable','GET',undefined,true),'Configuracion-cliente.exe');$('buildStatus').textContent='Ejecutable descargado. Ábrelo en el equipo del cliente.'}catch(e){$('buildStatus').textContent='No se pudo generar el ejecutable.';throw e}}
-$('loginForm').onsubmit=e=>{e.preventDefault();run(async()=>{const s=await api('/status');$('environment').textContent='IA: '+({openai:'OpenAI',openrouter:'OpenRouter',simulated:'simulada'}[s.ai_mode]||s.ai_mode)+' · '+(s.mode==='real'?'Modo real':'Modo de prueba: sin ejecución real');$('login').hidden=true;$('workspace').hidden=false;page('selection');await history()})};
-$('diagnostic').onchange=controls;$('confirm').onchange=controls;$('authorize').onchange=controls;$('procedure').onchange=()=>renderFields();$('historyReload').onclick=()=>run(history);
-$('inspect').onclick=()=>run(async()=>{const file=$('diagnostic').files[0];if(!file||file.size>1000000)throw Error('Selecciona un JSON de hasta 1 MB.');let data;try{data=JSON.parse(await file.text())}catch{throw Error('JSON inválido.')}$('loading').textContent='Analizando diagnóstico…';try{current=await api('/catalog/diagnostics','POST',data);await show()}finally{$('loading').textContent=''}});
-$('retry').onclick=()=>run(async()=>{current=await api('/catalog/'+current.id+'/analyze','POST',{});await show()});
-$('parametersForm').onsubmit=e=>{e.preventDefault();const p=parameters(),procedure=$('procedure').value;run(async()=>{current=await api('/catalog/'+current.id+'/prepare','POST',{procedure,parameters:p,confirmed:$('confirm').checked});await show()})};
-$('approve').onclick=()=>run(async()=>{if(!$('authorize').checked)return;current=await api('/catalog/'+current.id+'/decision','POST',{decision:'approve',binding_hash:current.request.binding_hash});await show();await download()});
+async function download(){
+  $('buildStatus').textContent='Generando ejecutable… puede tardar unos minutos.';
+  try{save(await api('/catalog/'+current.id+'/executable','GET',undefined,true),'Configuracion-cliente.exe');$('buildStatus').textContent='Ejecutable descargado. Ábrelo en el equipo del cliente.'}
+  catch(e){$('buildStatus').textContent='No se pudo generar el ejecutable.';fail(e.message,download,()=>page('review'),'No se pudo generar el ejecutable')}
+}
+$('loginForm').onsubmit=e=>{e.preventDefault();run(async()=>{const s=await api('/status');if(s.ui_revision!=='2026-11-30.1')throw Error('El servidor sigue ejecutando una versión anterior. Cierra su consola e inicia server/iniciar-central.cmd nuevamente.');$('environment').textContent='IA: '+({openai:'OpenAI',openrouter:'OpenRouter',simulated:'simulada'}[s.ai_mode]||s.ai_mode)+' · '+(s.mode==='real'?'Modo real':'Modo de prueba: sin ejecución real')+' · Interfaz '+s.ui_revision;$('login').hidden=true;$('workspace').hidden=false;page('selection');await history()})};
+$('diagnostic').onchange=controls;$('confirm').onchange=controls;$('authorize').onchange=controls;
+$('procedure').onchange=()=>run(()=>renderFields(drafts[$('procedure').value]||{}));$('historyReload').onclick=()=>run(history);
+$('inspect').onclick=()=>run(async()=>{const file=$('diagnostic').files[0];if(!file||file.size>1000000)throw Error('Selecciona un JSON de hasta 1 MB.');let data;try{data=JSON.parse(await file.text())}catch{throw Error('JSON inválido.')}$('loading').textContent='Analizando diagnóstico…';try{drafts={};current=await api('/catalog/diagnostics','POST',data);await show()}finally{$('loading').textContent=''}});
+$('retry').onclick=async()=>{if(aiBusy||busy||!current)return;const id=current.id;aiBusy=true;$('error').textContent='';$('aiLoading').textContent='Reanalizando el diagnóstico. Puedes seguir editando los parámetros.';controls();try{const result=await api('/catalog/'+id+'/analyze','POST',{});if(current?.id!==id)return;current=result;aiDetails()}catch(e){$('error').textContent=e.message}finally{aiBusy=false;$('aiLoading').textContent='';controls()}};
+$('parametersForm').onsubmit=e=>{e.preventDefault();run(prepare)};
+$('script').oninput=()=>{$('authorize').checked=false;controls()};
+$('saveScript').onclick=()=>run(async()=>{current=await api('/catalog/'+current.id+'/script','POST',{script:$('script').value,binding_hash:current.request.binding_hash});await show()});
+$('downloadOriginal').onclick=()=>run(async()=>save(await api('/catalog/'+current.id+'/original-script','GET',undefined,true),(current.request.procedure||'Configuracion')+'-original.rsc'));
+$('requestAIComparison').onclick=()=>run(async()=>{$('comparisonStatus').textContent='Solicitando versión IA. El original permanece intacto…';$('comparisonResult').hidden=true;try{const result=await api('/catalog/'+current.id+'/ai-comparison','POST',{confirmed:true,binding_hash:current.request.binding_hash});current.ai_comparison=result.ai_comparison;renderComparison();$('comparisonStatus').textContent='Comparación disponible. El original y la entrega autorizada no cambiaron.'}catch(e){$('comparisonStatus').textContent=e.message;throw e}});
+$('editParameters').onclick=()=>run(revise);
+$('approve').onclick=()=>run(async()=>{if(!$('authorize').checked||dirtyScript())return;current=await api('/catalog/'+current.id+'/decision','POST',{decision:'approve',binding_hash:current.request.binding_hash});await show();await download()});
 $('reject').onclick=()=>run(async()=>{current=await api('/catalog/'+current.id+'/decision','POST',{decision:'reject',binding_hash:current.request.binding_hash});await show()});
 $('downloadExecutable').onclick=()=>run(download);$('downloadPackage').onclick=()=>run(async()=>save(await api('/catalog/'+current.id+'/package','GET',undefined,true),'Configuracion-'+current.id+'.json'));
 $('downloadAttachment').onclick=()=>save(new Blob([current.package.artifact.attachment],{type:'text/plain'}),'cliente.ovpn');
-for(const id of ['return','home'])$(id).onclick=()=>run(async()=>{current=null;options=[];$('diagnostic').value='';page('selection');await history()});
+$('failureBack').onclick=()=>run(async()=>{await failureBackAction?.()});
+$('failureRetry').onclick=()=>run(async()=>{await failureAction?.();if($('failure').hidden===false&&$('failureTitle').textContent==='No se pudo generar el ejecutable'&&$('buildStatus').textContent.startsWith('Ejecutable descargado'))page('review')});
+for(const id of ['return','home'])$(id).onclick=()=>run(async()=>{current=null;options=[];drafts={};$('diagnostic').value='';page('selection');await history()});
 setInterval(controls,1000);
 </script></body></html>
